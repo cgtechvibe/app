@@ -449,6 +449,7 @@
         if (!shown.length) html = '<div class="sub" style="color:#8a8aa0;font-size:13px;">' + (clients.length ? 'No matches.' : 'No clients yet.') + '</div>';
         shown.forEach(function (c) {
             var icon = c.icon ? (c.icon.indexOf('http') === 0 ? c.icon : origin + base + c.icon.replace(/^\.?\//, '')) : origin + base + 'icon-192.png';
+            if (c.iconVersion) icon += (icon.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(c.iconVersion);
             var on = c.visible !== false;
             var contact = '';
             if (c.clientName || c.phone) {
@@ -558,14 +559,23 @@
             ]
         };
         var sw = [
-            'const CACHE_NAME = \'pwa-wrapper-v1\';',
+            'const CACHE_NAME = \'pwa-wrapper-v2\';',
             'const ASSETS = [\'./\', \'./index.html\', \'./manifest.json\', \'./icon-192.png\', \'./icon-512.png\'];',
             '',
             "self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });",
             '',
             "self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });",
             '',
-            "self.addEventListener('fetch', (e) => { if (!e.request.url.startsWith(self.location.origin)) return; e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request))); });"
+            "self.addEventListener('fetch', (e) => {",
+            "    if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;",
+            "    var url = new URL(e.request.url);",
+            "    var isIcon = /icon-192\\.png$|icon-512\\.png$/.test(url.pathname);",
+            "    if (isIcon) {",
+            "        e.respondWith(fetch(e.request, { cache: 'reload' }).then((r) => { var c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));",
+            "        return;",
+            "    }",
+            "    e.respondWith(fetch(e.request).then((r) => { var c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));",
+            "});"
         ].join('\n');
         return [
             { path: CLIENT_DIR + '/' + path + '/index.html', content: indexHtml },
@@ -600,7 +610,7 @@
         if ((state.list.clients || []).some(function (c) { return c.id === path; })) { st.className = 'err'; st.textContent = 'Path/ID already exists.'; return; }
 
         var files = buildClientFiles(path, name, url, state.addIcon.small.split(',')[1], state.addIcon.large.split(',')[1]);
-        state.list.clients.push({ id: path, path: path, name: name, description: desc, clientName: cname, phone: ph, icon: './' + CLIENT_DIR + '/' + path + '/icon-192.png', url: url, visible: true });
+        state.list.clients.push({ id: path, path: path, name: name, description: desc, clientName: cname, phone: ph, icon: './' + CLIENT_DIR + '/' + path + '/icon-192.png', iconVersion: new Date().toISOString(), url: url, visible: true });
         files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
 
         run(commitAll(files, null, 'Add client: ' + name), function () {
@@ -665,6 +675,9 @@
         if (state.editIcon) {
             extra.push({ path: CLIENT_DIR + '/' + c.path + '/icon-192.png', content: state.editIcon.small.split(',')[1], binary: true });
             extra.push({ path: CLIENT_DIR + '/' + c.path + '/icon-512.png', content: state.editIcon.large.split(',')[1], binary: true });
+            c.iconVersion = new Date().toISOString();
+            var freshSw = buildClientFiles(c.path, name, url, '', '').find(function (f) { return f.path.endsWith('/sw.js'); });
+            if (freshSw) extra.push({ path: freshSw.path, content: freshSw.content });
         }
         // If the GAS Exec URL changed, rewrite the wrapper's iframe src too —
         // the webapp loads from client/<path>/index.html, not from list.json.
