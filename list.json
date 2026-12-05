@@ -17,12 +17,13 @@
       "id": "hotelku",
       "path": "hotelku",
       "name": "BNBMan",
-      "description": "Homestay Management",
+      "description": "Homestay Management System (WebApp)",
       "icon": "./client/hotelku/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbwZg4ezGallw-Vo1EfEb3iTub0eKykMh-ryZGhe1Vvi2CFgx7SmUUz2woIMMnjRol7giw/exec",
       "visible": true,
       "clientName": "cgtechvibe",
-      "phone": ""
+      "phone": "",
+      "iconVersion": "2026-12-05T17:35:42.418Z"
     },
     {
       "id": "cgtechvibeapi",
