@@ -89,7 +89,8 @@
       "phone": "01125816662",
       "icon": "./client/restome/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbyrxFpd2z-pRbBNxaT_MKbqD-7KS4tasrhu-_Uc73nhX4c37cH7OhM-sr5c44sl-AzwyQ/exec",
-      "visible": true
+      "visible": true,
+      "iconVersion": "2026-12-09T15:51:17.081Z"
     },
     {
       "id": "gobou",
