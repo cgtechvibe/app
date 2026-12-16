@@ -104,7 +104,7 @@
             .bulk-bar .count { min-width: 0; }
         }
 
-        #status, #status2, #status3 { text-align: center; font-size: 13px; margin-top: 10px; min-height: 18px; }
+        #status, #status2, #status3, .status-line { text-align: center; font-size: 13px; margin-top: 10px; min-height: 18px; }
         .ok { color: #6fc46f; }
         .err { color: #e07b7b; }
         .hidden { display: none !important; }
@@ -127,7 +127,20 @@
             background: #26263a; color: #ddd; border: 1px solid #3a3a50;
             padding: 7px 10px; border-radius: 8px; margin-right: 8px; cursor: pointer;
         }
-        .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #2a2a3a; border: 1px solid #444; color: #eee; padding: 10px 18px; border-radius: 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 50; }
+        .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display:inline-block; vertical-align:middle; flex-shrink:0; }
+        .spinner.dark { border-color: rgba(255,255,255,.15); border-top-color: #cfc8ff; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .btn-loading { display:inline-flex; align-items:center; justify-content:center; gap:8px; opacity:.9; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(10px); background: #2a2a3a; border: 1px solid #444; color: #eee; padding: 10px 18px; border-radius: 10px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 80; opacity:0; animation: toastIn .18s ease forwards; }
+        .toast.ok { border-color:#2f6b45; background:#1d3327; color:#b9f0c8; }
+        .toast.error, .toast.err { border-color:#6b2f3a; background:#331d24; color:#ffbcbc; }
+        .toast.hide { animation: toastOut .18s ease forwards; }
+        @keyframes toastIn { to { opacity:1; transform: translateX(-50%) translateY(0); } }
+        @keyframes toastOut { from { opacity:1; transform: translateX(-50%) translateY(0); } to { opacity:0; transform: translateX(-50%) translateY(10px); } }
+        .status-line { font-size:12px; margin-top:10px; min-height:18px; color:#a8a8bd; display:flex; align-items:center; gap:8px; }
+        .status-line.ok { color:#6fc46f; }
+        .status-line.err { color:#ff9a9a; }
 
         .header-btns { display: flex; gap: 8px; align-items: center; }
 
@@ -136,7 +149,9 @@
             position: fixed; inset: 0; z-index: 60;
             background: rgba(0, 0, 0, 0.62);
             display: flex; align-items: flex-end; justify-content: center;
+            animation: fadeIn .16s ease;
         }
+        @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
         @media (min-width: 600px) { .modal-overlay { align-items: center; } }
         .modal {
             background: #1e1e2a; border: 1px solid #2c2c3a; border-radius: 16px 16px 0 0;
@@ -380,11 +395,12 @@
             reader.readAsDataURL(file);
         });
     }
-    function toast(msg) {
+    function toast(msg, type) {
         var t = document.createElement('div');
-        t.className = 'toast'; t.textContent = msg;
+        t.className = 'toast ' + (type || '');
+        t.textContent = msg;
         document.body.appendChild(t);
-        setTimeout(function () { t.remove(); }, 2200);
+        setTimeout(function () { t.classList.add('hide'); setTimeout(function(){ t.remove(); }, 180); }, 2400);
     }
 
     function esc(s) {
@@ -516,8 +532,8 @@
     }
     function closeAddModal() {
         document.getElementById('addModal').classList.add('hidden');
-        var st = document.getElementById('status2');
-        st.className = ''; st.textContent = '';
+        setBtnLoading(document.getElementById('addBtn'), false, '');
+        setStatus('status2', '', '');
     }
     document.getElementById('addClientBtn').addEventListener('click', openAddModal);
     document.getElementById('closeAddModal').addEventListener('click', closeAddModal);
@@ -528,13 +544,34 @@
 
     function busy(on, text) {
         var w = document.getElementById('workingMsg');
-        if (on) { w.textContent = text || 'Updating GitHubâ€¦ don\'t close the tab'; w.classList.remove('hidden'); }
+        if (on) { w.textContent = text || "Updating GitHub... don't close the tab"; w.classList.remove('hidden'); }
         else w.classList.add('hidden');
     }
     function run(op, onOk) {
         busy(true);
         op.then(function () { busy(false); onOk && onOk(); })
-            .catch(function (err) { busy(false); toast('Error: ' + err.message); });
+            .catch(function (err) { busy(false); toast('Error: ' + err.message, 'error'); });
+    }
+
+    function setBtnLoading(btn, loading, text) {
+        if (!btn) return;
+        if (loading) {
+            if (!btn.dataset.orig) btn.dataset.orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.classList.add('btn-loading');
+            btn.innerHTML = '<span class="spinner"></span><span>' + esc(text || 'Processing...') + '</span>';
+        } else {
+            btn.disabled = false;
+            btn.classList.remove('btn-loading');
+            if (btn.dataset.orig) { btn.innerHTML = btn.dataset.orig; delete btn.dataset.orig; }
+        }
+    }
+    function setStatus(id, type, msg, loading) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'status-line' + (type ? ' ' + type : '');
+        if (!msg) { el.innerHTML = ''; return; }
+        el.innerHTML = (loading ? '<span class="spinner dark"></span>' : '') + '<span>' + esc(msg) + '</span>';
     }
 
     // ===== DASHBOARD =====
@@ -788,19 +825,31 @@
         if (!ids.length) { st.className = 'hint err'; st.textContent = 'Pilih sekurang-kurangnya 1 client.'; return; }
         if (!labels.length) { st.className = 'hint err'; st.textContent = 'Masukkan atau pilih sekurang-kurangnya 1 label.'; return; }
         var changed = 0;
+        var snapshots = {};
         (state.list.clients || []).forEach(function (c) {
             if (ids.indexOf(c.id) === -1) return;
             var before = labelsText(c);
+            snapshots[c.id] = (c.labels || []).slice();
             var merged = parseLabels(clientLabels(c).concat(labels).join(','));
             c.labels = merged;
             if (labelsText(c) !== before) changed++;
         });
         if (!changed) { st.className = 'hint'; st.textContent = 'Tiada perubahan (label sudah ada).'; render(); return; }
-        run(commitList('Bulk assign labels (' + changed + ' clients)'), function () {
+        var btn = document.getElementById('bulkAssignBtn');
+        setBtnLoading(btn, true, 'Assigning...');
+        setStatus('bulkStatus', '', 'Menyimpan label ke GitHub...', true);
+        commitList('Bulk assign labels (' + changed + ' clients)').then(function () {
+            setBtnLoading(btn, false);
             state.selectedIds = {};
             document.getElementById('bulkLabels').value = '';
-            st.className = 'hint ok';
-            st.textContent = 'Label ditambah pada ' + changed + ' client.';
+            setStatus('bulkStatus', 'ok', 'Label ditambah pada ' + changed + ' client.');
+            toast('Label assigned', 'ok');
+            render();
+        }).catch(function (err) {
+            (state.list.clients || []).forEach(function (c) { if (snapshots[c.id]) c.labels = snapshots[c.id]; });
+            setBtnLoading(btn, false);
+            setStatus('bulkStatus', 'err', 'Gagal assign: ' + (err.message || err));
+            toast('Assign gagal: ' + (err.message || 'unknown error'), 'error');
             render();
         });
     });
@@ -868,9 +917,21 @@
         if (!c) return;
         if (!confirm('Delete client "' + c.name + '" and all files in /' + CLIENT_DIR + '/' + c.path + '/ ?')) return;
         var deletes = [CLIENT_DIR + '/' + c.path + '/index.html', CLIENT_DIR + '/' + c.path + '/manifest.json', CLIENT_DIR + '/' + c.path + '/sw.js', CLIENT_DIR + '/' + c.path + '/icon-192.png', CLIENT_DIR + '/' + c.path + '/icon-512.png'];
+        var snapshot = JSON.parse(JSON.stringify(state.list.clients || []));
         state.list.clients = state.list.clients.filter(function (x) { return x.id !== id; });
         delete state.selectedIds[id];
-        run(commitList('Delete client: ' + c.name, null, deletes), function () { render(); toast('Client "' + c.name + '" deleted'); });
+        render();
+        busy(true, 'Deleting client...');
+        commitList('Delete client: ' + c.name, null, deletes).then(function () {
+            busy(false);
+            render();
+            toast('Client "' + c.name + '" deleted', 'ok');
+        }).catch(function (err) {
+            busy(false);
+            state.list.clients = snapshot;
+            render();
+            toast('Delete gagal: ' + (err.message || err), 'error');
+        });
     }
 
     // ===== ADD =====
@@ -956,20 +1017,29 @@
         if ((state.list.clients || []).some(function (c) { return c.id === path; })) { st.className = 'err'; st.textContent = 'Path/ID already exists.'; return; }
 
         var files = buildClientFiles(path, name, url, state.addIcon.small.split(',')[1], state.addIcon.large.split(',')[1]);
-        state.list.clients.push({ id: path, path: path, name: name, description: desc, clientName: cname, phone: ph, labels: labels, icon: './' + CLIENT_DIR + '/' + path + '/icon-192.png', iconVersion: new Date().toISOString(), url: url, visible: true });
+        var newClient = { id: path, path: path, name: name, description: desc, clientName: cname, phone: ph, labels: labels, icon: './' + CLIENT_DIR + '/' + path + '/icon-192.png', iconVersion: new Date().toISOString(), url: url, visible: true };
+        state.list.clients.push(newClient);
         files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
 
-        run(commitAll(files, null, 'Add client: ' + name), function () {
-            var base = location.pathname.replace(/\/[^\/]*$/, '/');
-            st.className = 'ok';
-            st.textContent = 'Client "' + name + '" added! Link: ' + location.origin + base + CLIENT_DIR + '/' + path + '/';
+        var addBtn = document.getElementById('addBtn');
+        setBtnLoading(addBtn, true, 'Adding...');
+        setStatus('status2', '', 'Menyimpan client baru ke GitHub...', true);
+        commitAll(files, null, 'Add client: ' + name).then(function () {
+            setBtnLoading(addBtn, false);
+            setStatus('status2', 'ok', 'Client "' + name + '" added.');
             document.getElementById('fName').value = ''; document.getElementById('fDesc').value = '';
             document.getElementById('fClientName').value = ''; document.getElementById('fPhone').value = ''; document.getElementById('fLabels').value = '';
             document.getElementById('fPath').value = ''; document.getElementById('fUrl').value = '';
             document.getElementById('fIcon').value = ''; state.addIcon = null;
             document.getElementById('addIconPreview').textContent = 'Preview';
-            toast('Client "' + name + '" added');
-            closeAddModal();
+            toast('Client added', 'ok');
+            render();
+            setTimeout(function () { closeAddModal(); setStatus('status2', '', ''); }, 450);
+        }).catch(function (err) {
+            state.list.clients = (state.list.clients || []).filter(function (x) { return x.id !== path; });
+            setBtnLoading(addBtn, false);
+            setStatus('status2', 'err', 'Gagal tambah: ' + (err.message || err));
+            toast('Add gagal: ' + (err.message || 'unknown error'), 'error');
             render();
         });
     });
@@ -992,7 +1062,9 @@
         state.editIcon = null;
         state.editIndex = null;
         document.getElementById('editIconPreview').textContent = 'Preview';
-        document.getElementById('status3').className = ''; document.getElementById('status3').textContent = '';
+        setBtnLoading(document.getElementById('eSaveBtn'), false, '');
+        var cancelBtn = document.getElementById('eCancelBtn'); if (cancelBtn) cancelBtn.disabled = false;
+        setStatus('status3', '', '');
         document.getElementById('editCard').classList.remove('hidden');
         document.getElementById('editCard').scrollIntoView({ behavior: 'smooth' });
         // Read the wrapper's current index.html so a GAS URL change can also
@@ -1020,6 +1092,9 @@
         var url = document.getElementById('eUrl').value.trim() || c.url;
         var visible = document.getElementById('eVisible').value !== 'false';
         var oldUrl = c.url;
+        var snapshot = JSON.parse(JSON.stringify(c));
+        var prevEditIcon = state.editIcon;
+
         c.name = name; c.description = desc; c.clientName = cname; c.phone = ph; c.labels = labels; c.url = url; c.visible = visible;
 
         var extra = [];
@@ -1030,7 +1105,7 @@
             var freshSw = buildClientFiles(c.path, name, url, '', '').find(function (f) { return f.path.endsWith('/sw.js'); });
             if (freshSw) extra.push({ path: freshSw.path, content: freshSw.content });
         }
-        // If the GAS Exec URL changed, rewrite the wrapper's iframe src too â€”
+        // If the GAS Exec URL changed, rewrite the wrapper's iframe src too.
         // the webapp loads from client/<path>/index.html, not from list.json.
         var oldIndex = state.editIndex;
         if (url !== oldUrl && oldIndex) {
@@ -1040,9 +1115,27 @@
             }
             extra.push({ path: CLIENT_DIR + '/' + c.path + '/index.html', content: rewritten });
         }
-        run(commitList('Update client: ' + name, extra), function () {
+        var saveBtn = document.getElementById('eSaveBtn');
+        var cancelBtn = document.getElementById('eCancelBtn');
+        setBtnLoading(saveBtn, true, 'Saving...');
+        cancelBtn.disabled = true;
+        setStatus('status3', '', 'Menyimpan perubahan ke GitHub...', true);
+        commitList('Update client: ' + name, extra).then(function () {
+            state.editIcon = null;
+            setBtnLoading(saveBtn, false);
+            cancelBtn.disabled = false;
             document.getElementById('editCard').classList.add('hidden');
-            toast('Client "' + name + '" updated');
+            setStatus('status3', '', '');
+            toast('Saved', 'ok');
+            render();
+        }).catch(function (err) {
+            Object.keys(c).forEach(function(k){ delete c[k]; });
+            Object.keys(snapshot).forEach(function(k){ c[k] = snapshot[k]; });
+            state.editIcon = prevEditIcon;
+            setBtnLoading(saveBtn, false);
+            cancelBtn.disabled = false;
+            setStatus('status3', 'err', 'Gagal save: ' + (err.message || err));
+            toast('Save gagal: ' + (err.message || 'unknown error'), 'error');
             render();
         });
     });
