@@ -82,12 +82,26 @@
         .icon-btn.danger { color: #f09a9a; border-color: #4a2f38; background: #2a1f25; }
         .icon-btn.danger:hover { background: #3a242c; color: #ffb0b0; }
         .icon-btn svg { width: 15px; height: 15px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .row-check { width: 16px; height: 16px; accent-color: #7c6cff; cursor: pointer; flex-shrink: 0; }
+        .bulk-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 0 0 10px; padding: 8px 10px; background:#181822; border:1px solid #27273a; border-radius:10px; }
+        .bulk-bar .count { font-size:12px; color:#bdbdd0; min-width:72px; }
+        .bulk-bar input[type="text"] { flex:1; min-width:140px; padding:8px 10px; border-radius:8px; border:1px solid #33334a; background:#16161f; color:#fff; font-size:13px; }
+        .bulk-bar .btn.small { width:auto; padding:8px 10px; }
+        .bulk-bar .left { display:flex; align-items:center; gap:8px; }
+        .label-picks { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+        .pick { border:1px solid #3a3558; background:#232236; color:#d7d1ff; font-size:11px; padding:5px 9px; border-radius:999px; cursor:pointer; }
+        .pick:hover { background:#302d4a; }
+        .pick.active { background:#5a4fcf; border-color:#7c6cff; color:#fff; }
+        .pick.muted { opacity:.65; }
+        .pick-label { font-size:11px; color:#8a8aa0; margin-top:8px; }
         @media (max-width: 640px) {
             .row { gap: 6px; padding: 7px 8px; }
             .row .name { max-width: 110px; font-size: 13px; }
             .row .badges .tag.label { display: none; }
             .icon-btn { width: 28px; height: 28px; }
             .icon-btn svg { width: 14px; height: 14px; }
+            .bulk-bar { gap:6px; }
+            .bulk-bar .count { min-width: 0; }
         }
 
         #status, #status2, #status3 { text-align: center; font-size: 13px; margin-top: 10px; min-height: 18px; }
@@ -189,7 +203,7 @@
                 <div class="filters">
                     <div class="field">
                         <label for="searchClient">Search</label>
-                        <input type="text" id="searchClient" placeholder="Name, path, client, phone, label…" autocomplete="off">
+                        <input type="text" id="searchClient" placeholder="Name, path, client, phone, label..." autocomplete="off">
                     </div>
                     <div class="field">
                         <label for="filterClient">Client</label>
@@ -200,6 +214,18 @@
                         <select id="filterLabel"><option value="">Semua Jenis</option></select>
                     </div>
                 </div>
+                <div class="bulk-bar">
+                    <div class="left">
+                        <input type="checkbox" class="row-check" id="selectAllShown" title="Pilih semua yang dipapar">
+                        <span class="count" id="selectedCount">0 dipilih</span>
+                    </div>
+                    <input type="text" id="bulkLabels" placeholder="Label untuk assign (contoh: Testing, Internal)">
+                    <button class="btn small gray" id="bulkAssignBtn" style="width:auto;">Assign Label</button>
+                    <button class="btn small gray" id="bulkClearBtn" style="width:auto;">Clear</button>
+                </div>
+                <div class="pick-label" style="margin:-2px 0 6px;">Label sedia ada (klik untuk tambah ke bulk):</div>
+                <div class="label-picks" id="bulkLabelPicks" style="margin-bottom:10px;"></div>
+                <div id="bulkStatus" class="hint" style="margin:-2px 0 10px; min-height:16px;"></div>
                 <div id="clientList"></div>
             </div>
 
@@ -226,6 +252,8 @@
                     <label>Labels / Jenis App</label>
                     <input type="text" id="eLabels" placeholder="Contoh: Testing, Internal, Production">
                     <div class="hint">Bebas. Pisahkan dengan koma untuk lebih dari satu label.</div>
+                    <div class="pick-label">Label sedia ada (klik untuk tambah/buang):</div>
+                    <div class="label-picks" id="eLabelPicks"></div>
                 </div>
                 <div class="field">
                     <label>GAS Exec URL</label>
@@ -253,7 +281,7 @@
             </div>
         </div>
 
-        <div class="msg hidden" id="workingMsg" style="text-align:center; color:#aaa; margin:14px 0; font-size:13.5px;">Updating GitHub… don't close the tab</div>
+        <div class="msg hidden" id="workingMsg" style="text-align:center; color:#aaa; margin:14px 0; font-size:13.5px;">Updating GitHubâ€¦ don't close the tab</div>
     </div>
 
     <!-- Add New Client modal -->
@@ -261,7 +289,7 @@
         <div class="modal">
             <div class="modal-head">
                 <h2>Add New Client</h2>
-                <button class="modal-close" id="closeAddModal" aria-label="Close">×</button>
+                <button class="modal-close" id="closeAddModal" aria-label="Close">Ã—</button>
             </div>
             <div class="field">
                 <label>System Name</label>
@@ -283,6 +311,8 @@
                 <label>Labels / Jenis App</label>
                 <input type="text" id="fLabels" placeholder="Contoh: Testing, Internal, Production">
                 <div class="hint">Bebas. Pisahkan dengan koma untuk lebih dari satu label.</div>
+                <div class="pick-label">Label sedia ada (klik untuk tambah/buang):</div>
+                <div class="label-picks" id="fLabelPicks"></div>
             </div>
             <div class="field">
                 <label>Folder Path</label>
@@ -294,7 +324,7 @@
                 <input type="url" id="fUrl" placeholder="https://script.google.com/macros/s/.../exec">
             </div>
             <div class="field">
-                <label>Icon (1 image — auto resize to 192 &amp; 512)</label>
+                <label>Icon (1 image â€” auto resize to 192 &amp; 512)</label>
                 <div class="upload">
                     <div class="box" id="addIconPreview">Preview</div>
                     <input type="file" id="fIcon" accept="image/*">
@@ -317,9 +347,9 @@
     try { token = localStorage.getItem(LS_TOKEN_KEY) || ''; } catch (e) {}
 
     document.getElementById('title').textContent = CFG.TITLE || 'Admin Panel';
-    if (token) document.getElementById('tokenInput').setAttribute('placeholder', 'Token saved — leave blank');
+    if (token) document.getElementById('tokenInput').setAttribute('placeholder', 'Token saved â€” leave blank');
 
-    var state = { list: null, editingId: null, addIcon: null, editIcon: null };
+    var state = { list: null, editingId: null, addIcon: null, editIcon: null, viewingId: null, selectedIds: {} };
     var CLIENT_DIR = 'client';
 
     // ===== UTIL =====
@@ -399,7 +429,7 @@
         });
     }
     function getList() {
-        // Read list.json without auth — always succeeds for a public repo,
+        // Read list.json without auth â€” always succeeds for a public repo,
         // even if the stored token is old or revoked. Cache-buster defeats
         // GitHub CDN serving stale content right after a commit.
         return gh('GET', '/contents/list.json?ref=' + O.branch + '&_=' + Date.now(), null, { public: true }).then(function (d) {
@@ -456,7 +486,7 @@
         if (!t) { status.className = 'err'; status.textContent = 'GitHub token required.'; return; }
 
         // Verify token first (GET /repos = public read, no write) before entering
-        status.className = ''; status.textContent = 'Verifying token…';
+        status.className = ''; status.textContent = 'Verifying tokenâ€¦';
         verifyToken(t).then(function (ok) {
             if (ok !== true) {
                 status.className = 'err';
@@ -481,6 +511,7 @@
     // ===== ADD MODAL =====
     function openAddModal() {
         document.getElementById('addModal').classList.remove('hidden');
+        renderLabelPickers();
         setTimeout(function () { document.getElementById('fName').focus(); }, 50);
     }
     function closeAddModal() {
@@ -497,7 +528,7 @@
 
     function busy(on, text) {
         var w = document.getElementById('workingMsg');
-        if (on) { w.textContent = text || 'Updating GitHub… don\'t close the tab'; w.classList.remove('hidden'); }
+        if (on) { w.textContent = text || 'Updating GitHubâ€¦ don\'t close the tab'; w.classList.remove('hidden'); }
         else w.classList.add('hidden');
     }
     function run(op, onOk) {
@@ -552,6 +583,65 @@
         return icon;
     }
 
+    function allLabels() {
+        var map = {};
+        ((state.list && state.list.clients) || []).forEach(function (c) {
+            clientLabels(c).forEach(function (lb) { map[lb.toLowerCase()] = lb; });
+        });
+        return Object.keys(map).sort().map(function (k) { return map[k]; });
+    }
+
+    function toggleLabelInInput(inputId, label) {
+        var input = document.getElementById(inputId);
+        var labels = parseLabels(input.value);
+        var key = norm(label);
+        var exists = labels.some(function (x) { return norm(x) === key; });
+        if (exists) labels = labels.filter(function (x) { return norm(x) !== key; });
+        else labels.push(label);
+        input.value = labels.join(', ');
+        renderLabelPickers();
+    }
+
+    function renderLabelPickers() {
+        var labels = allLabels();
+        var configs = [
+            { box: 'bulkLabelPicks', input: 'bulkLabels', mode: 'add' },
+            { box: 'eLabelPicks', input: 'eLabels', mode: 'toggle' },
+            { box: 'fLabelPicks', input: 'fLabels', mode: 'toggle' }
+        ];
+        configs.forEach(function (cfg) {
+            var box = document.getElementById(cfg.box);
+            var input = document.getElementById(cfg.input);
+            if (!box || !input) return;
+            var current = parseLabels(input.value).map(norm);
+            if (!labels.length) {
+                box.innerHTML = '<span class="hint">Belum ada label. Taip label baru dulu.</span>';
+                return;
+            }
+            box.innerHTML = labels.map(function (lb) {
+                var active = current.indexOf(norm(lb)) !== -1;
+                return '<button type="button" class="pick ' + (active ? 'active' : '') + '" data-pick="' + esc(cfg.input) + '" data-label="' + esc(lb) + '">' + esc(lb) + '</button>';
+            }).join('');
+        });
+    }
+
+    function selectedCount() {
+        return Object.keys(state.selectedIds || {}).filter(function (k) { return state.selectedIds[k]; }).length;
+    }
+
+    function syncBulkUi(shownIds) {
+        var count = selectedCount();
+        var countEl = document.getElementById('selectedCount');
+        if (countEl) countEl.textContent = count + ' dipilih';
+        var allBox = document.getElementById('selectAllShown');
+        if (allBox) {
+            var ids = shownIds || [];
+            var shownSelected = ids.filter(function (id) { return state.selectedIds[id]; }).length;
+            allBox.checked = ids.length > 0 && shownSelected === ids.length;
+            allBox.indeterminate = shownSelected > 0 && shownSelected < ids.length;
+        }
+    }
+
     function render() {
         var list = state.list;
         if (!list) return;
@@ -560,6 +650,7 @@
         document.getElementById('stVisible').textContent = clients.filter(function (c) { return c.visible !== false; }).length;
         document.getElementById('stHidden').textContent = clients.filter(function (c) { return c.visible === false; }).length;
         syncFilterOptions(clients);
+        renderLabelPickers();
 
         var q = norm(document.getElementById('searchClient').value);
         var clientFilter = norm(document.getElementById('filterClient').value);
@@ -584,7 +675,9 @@
                 badgeHtml += labels.slice(0, 2).map(function (lb) { return '<span class="tag label">' + esc(lb) + '</span>'; }).join('');
                 if (labels.length > 2) badgeHtml += '<span class="tag label">+' + (labels.length - 2) + '</span>';
             }
+            var checked = !!state.selectedIds[c.id];
             html += '<div class="row">' +
+                '<input type="checkbox" class="row-check row-select" data-id="' + esc(c.id) + '"' + (checked ? ' checked' : '') + ' title="Pilih">' +
                 '<div class="thumb"><img src="' + esc(icon) + '" alt=""></div>' +
                 '<div class="main">' +
                     '<div class="name" title="' + esc(c.name || 'App') + '">' + esc(c.name || 'App') + '</div>' +
@@ -599,6 +692,7 @@
             '</div>';
         });
         document.getElementById('clientList').innerHTML = html;
+        syncBulkUi(shown.map(function (c) { return c.id; }));
     }
 
     function refreshAll() {
@@ -609,7 +703,7 @@
         });
     }
 
-    // Live filter as the user types (debounced — stays smooth over long lists,
+    // Live filter as the user types (debounced â€” stays smooth over long lists,
     // still searches the full client list, no pagination)
     var searchTimer = null;
     document.getElementById('searchClient').addEventListener('input', function () {
@@ -620,6 +714,71 @@
     });
     document.getElementById('filterClient').addEventListener('change', function () { if (state.list) render(); });
     document.getElementById('filterLabel').addEventListener('change', function () { if (state.list) render(); });
+
+    document.getElementById('clientList').addEventListener('change', function (e) {
+        var cb = e.target.closest('.row-select');
+        if (!cb) return;
+        var id = cb.getAttribute('data-id');
+        if (!id) return;
+        if (cb.checked) state.selectedIds[id] = true;
+        else delete state.selectedIds[id];
+        syncBulkUi(Array.prototype.slice.call(document.querySelectorAll('.row-select')).map(function (x) { return x.getAttribute('data-id'); }));
+    });
+
+    document.getElementById('selectAllShown').addEventListener('change', function (e) {
+        var on = e.target.checked;
+        Array.prototype.slice.call(document.querySelectorAll('.row-select')).forEach(function (cb) {
+            var id = cb.getAttribute('data-id');
+            cb.checked = on;
+            if (on) state.selectedIds[id] = true;
+            else delete state.selectedIds[id];
+        });
+        syncBulkUi(Array.prototype.slice.call(document.querySelectorAll('.row-select')).map(function (x) { return x.getAttribute('data-id'); }));
+    });
+
+    document.getElementById('bulkClearBtn').addEventListener('click', function () {
+        state.selectedIds = {};
+        document.getElementById('bulkLabels').value = '';
+        var st = document.getElementById('bulkStatus'); st.textContent = ''; st.className = 'hint';
+        render();
+    });
+
+    document.addEventListener('click', function (e) {
+        var pick = e.target.closest('[data-pick]');
+        if (!pick) return;
+        toggleLabelInInput(pick.getAttribute('data-pick'), pick.getAttribute('data-label') || '');
+    });
+
+    ['bulkLabels','eLabels','fLabels'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', function () { renderLabelPickers(); });
+    });
+
+    document.getElementById('bulkAssignBtn').addEventListener('click', function () {
+        var ids = Object.keys(state.selectedIds || {}).filter(function (k) { return state.selectedIds[k]; });
+        var labels = parseLabels(document.getElementById('bulkLabels').value);
+        var st = document.getElementById('bulkStatus');
+        st.className = 'hint';
+        st.textContent = '';
+        if (!ids.length) { st.className = 'hint err'; st.textContent = 'Pilih sekurang-kurangnya 1 client.'; return; }
+        if (!labels.length) { st.className = 'hint err'; st.textContent = 'Masukkan atau pilih sekurang-kurangnya 1 label.'; return; }
+        var changed = 0;
+        (state.list.clients || []).forEach(function (c) {
+            if (ids.indexOf(c.id) === -1) return;
+            var before = labelsText(c);
+            var merged = parseLabels(clientLabels(c).concat(labels).join(','));
+            c.labels = merged;
+            if (labelsText(c) !== before) changed++;
+        });
+        if (!changed) { st.className = 'hint'; st.textContent = 'Tiada perubahan (label sudah ada).'; render(); return; }
+        run(commitList('Bulk assign labels (' + changed + ' clients)'), function () {
+            state.selectedIds = {};
+            document.getElementById('bulkLabels').value = '';
+            st.className = 'hint ok';
+            st.textContent = 'Label ditambah pada ' + changed + ' client.';
+            refreshAll();
+        });
+    });
 
     // ===== ACTIONS =====
     document.getElementById('clientList').addEventListener('click', function (e) {
@@ -800,6 +959,7 @@
         document.getElementById('eClientName').value = c.clientName || '';
         document.getElementById('ePhone').value = c.phone || '';
         document.getElementById('eLabels').value = labelsText(c);
+        renderLabelPickers();
         document.getElementById('eUrl').value = c.url || '';
         document.getElementById('eVisible').value = (c.visible === false) ? 'false' : 'true';
         document.getElementById('eIcon').value = '';
@@ -844,7 +1004,7 @@
             var freshSw = buildClientFiles(c.path, name, url, '', '').find(function (f) { return f.path.endsWith('/sw.js'); });
             if (freshSw) extra.push({ path: freshSw.path, content: freshSw.content });
         }
-        // If the GAS Exec URL changed, rewrite the wrapper's iframe src too —
+        // If the GAS Exec URL changed, rewrite the wrapper's iframe src too â€”
         // the webapp loads from client/<path>/index.html, not from list.json.
         var oldIndex = state.editIndex;
         if (url !== oldUrl && oldIndex) {
@@ -878,12 +1038,12 @@
     // on this device, so re-enter the panel straight away if it still works.
     if (token) {
         var st = document.getElementById('status');
-        st.textContent = 'Re-verifying saved token…';
+        st.textContent = 'Re-verifying saved tokenâ€¦';
         verifyToken(token).then(function (ok) {
             if (ok === true) { enterAdmin(); }
             else {
                 st.className = 'err';
-                st.textContent = 'Saved token invalid or expired — enter a new token.';
+                st.textContent = 'Saved token invalid or expired â€” enter a new token.';
             }
         }).catch(function (err) {
             st.className = 'err';
