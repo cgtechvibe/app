@@ -593,10 +593,21 @@
 
     function toggleLabelInInput(inputId, label) {
         var input = document.getElementById(inputId);
-        var labels = parseLabels(input.value);
-        var key = norm(label);
-        var exists = labels.some(function (x) { return norm(x) === key; });
-        if (exists) labels = labels.filter(function (x) { return norm(x) !== key; });
+        var raw = String(input.value || '');
+        var pickedNorm = norm(label);
+        var endsWithComma = /,\s*$/.test(raw);
+        var parts = raw.split(',');
+        var lastNorm = norm(parts[parts.length - 1]);
+        var labels = parseLabels(raw);
+        var lastIsSelected = labels.some(function (x) { return norm(x) === lastNorm; });
+        var lastIsFilterForPicked = pickedNorm.indexOf(lastNorm) !== -1;
+        var lastIsFragment = !endsWithComma && lastNorm && (lastNorm === pickedNorm || lastIsFilterForPicked || !lastIsSelected);
+        if (lastIsFragment) {
+            parts.pop();
+            labels = parseLabels(parts.join(','));
+        }
+        var exists = labels.some(function (x) { return norm(x) === pickedNorm; });
+        if (exists) labels = labels.filter(function (x) { return norm(x) !== pickedNorm; });
         else labels.push(label);
         input.value = labels.join(', ');
         renderLabelPickers();
@@ -614,11 +625,21 @@
             var input = document.getElementById(cfg.input);
             if (!box || !input) return;
             var current = parseLabels(input.value).map(norm);
+            var raw = String(input.value || '');
+            var parts = raw.split(',');
+            var q = norm(parts[parts.length - 1]);
+            var shown = labels.filter(function (lb) {
+                return !q || norm(lb).indexOf(q) !== -1;
+            });
             if (!labels.length) {
                 box.innerHTML = '<span class="hint">Belum ada label. Taip label baru dulu.</span>';
                 return;
             }
-            box.innerHTML = labels.map(function (lb) {
+            if (!shown.length) {
+                box.innerHTML = '<span class="hint">Tiada label sedia ada sepadan. Boleh terus guna label baru.</span>';
+                return;
+            }
+            box.innerHTML = shown.map(function (lb) {
                 var active = current.indexOf(norm(lb)) !== -1;
                 return '<button type="button" class="pick ' + (active ? 'active' : '') + '" data-pick="' + esc(cfg.input) + '" data-label="' + esc(lb) + '">' + esc(lb) + '</button>';
             }).join('');
