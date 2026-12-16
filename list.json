@@ -11,7 +11,10 @@
       "url": "https://script.google.com/macros/s/AKfycby6kAWln7xxajIZTT4hzDEXa44eZ9n21kygGQTq5ASCvcviSaj5GdiTzmxflbsFHiIF/exec",
       "visible": true,
       "clientName": "cgtechvibe",
-      "phone": "01125816662"
+      "phone": "01125816662",
+      "labels": [
+        "FamTree"
+      ]
     },
     {
       "id": "hotelku",
@@ -107,7 +110,10 @@
       "phone": "01125816662",
       "icon": "./client/gobou/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbz1zZ9PF0-OKYuOla0JKzOIk3OWoyK20HItb9MBe5KdRvfcTX855H6uAOxqsoAhj1w8Fg/exec",
-      "visible": true
+      "visible": true,
+      "labels": [
+        "FamTree"
+      ]
     },
     {
       "id": "gulasag",
@@ -118,7 +124,10 @@
       "phone": "01125816662",
       "icon": "./client/gulasag/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbxEFX6OVmT4xQl6_ZxM8PNV0SuY-MYmIcBLFcivmt4swoi5epDfnIJFQ2xmQraJOxDO/exec",
-      "visible": true
+      "visible": true,
+      "labels": [
+        "FamTree"
+      ]
     },
     {
       "id": "edumanagepro",
