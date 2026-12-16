@@ -57,25 +57,38 @@
         .btn.danger { background: #b3384a; }
         .btn.danger:hover { background: #c34657; }
 
-        /* Compact row list */
+        /* Compact one-line row list */
         .row {
             background: #181822; border: 1px solid #27273a;
-            border-radius: 10px; padding: 9px 10px; margin-bottom: 7px;
+            border-radius: 10px; padding: 7px 10px; margin-bottom: 6px;
+            display: flex; align-items: center; gap: 10px; min-width: 0;
         }
-        .row-top { display: flex; align-items: flex-start; gap: 10px; }
-        .row .thumb { width: 34px; height: 34px; border-radius: 8px; overflow: hidden; background: #24243a; flex-shrink: 0; margin-top: 1px; }
-        .row .thumb img { width: 100%; height: 100%; object-fit: cover; }
-        .row .meta { flex: 1; min-width: 0; }
-        .row .name-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .row .meta .name { font-size: 14px; font-weight: 600; line-height: 1.2; }
-        .row .meta .sub { font-size: 11.5px; color: #8a8aa0; margin-top: 2px; overflow-wrap: anywhere; }
-        .row .meta .tag { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
-        .row .meta .tag.on { background: #1d3a2a; color: #6fc46f; }
-        .row .meta .tag.off { background: #3a2424; color: #e07b7b; }
-        .row .meta .tag.label { background: #2a2940; color: #cfc8ff; border: 1px solid #3a3558; }
-        .row .labels { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 5px; }
-        .row .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-        .row .acts .btn.small { width: auto; padding: 6px 9px; font-size: 11.5px; min-width: 56px; }
+        .row .thumb { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; background: #24243a; flex-shrink: 0; }
+        .row .thumb img { width: 100%; height: 100%; object-fit: cover; display:block; }
+        .row .main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+        .row .name { font-size: 13.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 260px; }
+        .row .badges { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; align-items: center; min-width: 0; }
+        .tag { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px; white-space: nowrap; flex-shrink: 0; }
+        .tag.on { background: #1d3a2a; color: #6fc46f; }
+        .tag.off { background: #3a2424; color: #e07b7b; }
+        .tag.label { background: #2a2940; color: #cfc8ff; border: 1px solid #3a3558; }
+        .row .acts { display: flex; gap: 4px; margin-left: auto; flex-shrink: 0; align-items: center; }
+        .icon-btn {
+            width: 30px; height: 30px; border-radius: 8px; border: 1px solid #34344a;
+            background: #232333; color: #d8d8e6; cursor: pointer; display: inline-flex;
+            align-items: center; justify-content: center; padding: 0; flex-shrink: 0;
+        }
+        .icon-btn:hover { background: #2f2f45; border-color: #4a4a68; color: #fff; }
+        .icon-btn.danger { color: #f09a9a; border-color: #4a2f38; background: #2a1f25; }
+        .icon-btn.danger:hover { background: #3a242c; color: #ffb0b0; }
+        .icon-btn svg { width: 15px; height: 15px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        @media (max-width: 640px) {
+            .row { gap: 6px; padding: 7px 8px; }
+            .row .name { max-width: 110px; font-size: 13px; }
+            .row .badges .tag.label { display: none; }
+            .icon-btn { width: 28px; height: 28px; }
+            .icon-btn svg { width: 14px; height: 14px; }
+        }
 
         #status, #status2, #status3 { text-align: center; font-size: 13px; margin-top: 10px; min-height: 18px; }
         .ok { color: #6fc46f; }
@@ -116,6 +129,12 @@
             width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
             padding: clamp(16px, 3vw, 22px);
         }
+        .detail-grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px 10px; font-size: 13px; }
+        .detail-grid .k { color: #8a8aa0; }
+        .detail-grid .v { color: #eee; word-break: break-word; }
+        .detail-labels { display:flex; gap:4px; flex-wrap:wrap; }
+        .detail-actions { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+        .detail-actions .btn { width:auto; padding:10px 14px; }
         @media (min-width: 600px) { .modal { border-radius: 16px; } }
         .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
         .modal-head h2 { font-size: 16px; font-weight: 600; }
@@ -211,6 +230,13 @@
                 <div class="field">
                     <label>GAS Exec URL</label>
                     <input type="url" id="eUrl">
+                </div>
+                <div class="field">
+                    <label>Visibility</label>
+                    <select id="eVisible">
+                        <option value="true">Visible (papar di public list)</option>
+                        <option value="false">Hidden (sorok dari public list)</option>
+                    </select>
                 </div>
                 <div class="field">
                     <label>Icon (leave empty to keep current)</label>
@@ -467,9 +493,7 @@
     document.getElementById('addModal').addEventListener('click', function (e) {
         if (e.target === this) closeAddModal();
     });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeAddModal();
-    });
+
 
     function busy(on, text) {
         var w = document.getElementById('workingMsg');
@@ -510,6 +534,24 @@
         if (prevLabel && labelMap[prevLabel.toLowerCase()]) labelSel.value = labelMap[prevLabel.toLowerCase()];
     }
 
+    function iconSvg(name) {
+        var icons = {
+            view: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>',
+            open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5 10 14"/><path d="M19 14v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/></svg>',
+            edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+            del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M7 6l1 14h8l1-14"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>'
+        };
+        return icons[name] || '';
+    }
+
+    function clientIconUrl(c) {
+        var base = location.pathname.replace(/\/[^\/]*$/, '/');
+        var origin = location.origin;
+        var icon = c.icon ? (c.icon.indexOf('http') === 0 ? c.icon : origin + base + c.icon.replace(/^\.?\//, '')) : origin + base + 'icon-192.png';
+        if (c.iconVersion) icon += (icon.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(c.iconVersion);
+        return icon;
+    }
+
     function render() {
         var list = state.list;
         if (!list) return;
@@ -518,9 +560,6 @@
         document.getElementById('stVisible').textContent = clients.filter(function (c) { return c.visible !== false; }).length;
         document.getElementById('stHidden').textContent = clients.filter(function (c) { return c.visible === false; }).length;
         syncFilterOptions(clients);
-
-        var base = location.pathname.replace(/\/[^\/]*$/, '/');
-        var origin = location.origin;
 
         var q = norm(document.getElementById('searchClient').value);
         var clientFilter = norm(document.getElementById('filterClient').value);
@@ -537,36 +576,25 @@
         var html = '';
         if (!shown.length) html = '<div class="sub" style="color:#8a8aa0;font-size:13px;">' + (clients.length ? 'Tiada padanan.' : 'Tiada client lagi.') + '</div>';
         shown.forEach(function (c) {
-            var icon = c.icon ? (c.icon.indexOf('http') === 0 ? c.icon : origin + base + c.icon.replace(/^\.?\//, '')) : origin + base + 'icon-192.png';
-            if (c.iconVersion) icon += (icon.indexOf('?') === -1 ? '?' : '&') + 'v=' + encodeURIComponent(c.iconVersion);
+            var icon = clientIconUrl(c);
             var on = c.visible !== false;
             var labels = clientLabels(c);
-            var bits = [];
-            if (c.path) bits.push(c.path);
-            if (c.clientName) bits.push(c.clientName);
-            if (c.phone) bits.push(c.phone);
-            if (c.description) bits.push(c.description);
-            var sub = bits.join(' · ');
-            var labelHtml = labels.length ? '<div class="labels">' + labels.map(function (lb) {
-                return '<span class="tag label">' + esc(lb) + '</span>';
-            }).join('') + '</div>' : '';
+            var badgeHtml = '<span class="tag ' + (on ? 'on' : 'off') + '">' + (on ? 'Visible' : 'Hidden') + '</span>';
+            if (labels.length) {
+                badgeHtml += labels.slice(0, 2).map(function (lb) { return '<span class="tag label">' + esc(lb) + '</span>'; }).join('');
+                if (labels.length > 2) badgeHtml += '<span class="tag label">+' + (labels.length - 2) + '</span>';
+            }
             html += '<div class="row">' +
-                '<div class="row-top">' +
-                    '<div class="thumb"><img src="' + esc(icon) + '" alt=""></div>' +
-                    '<div class="meta">' +
-                        '<div class="name-line">' +
-                            '<div class="name">' + esc(c.name || 'App') + '</div>' +
-                            '<span class="tag ' + (on ? 'on' : 'off') + '">' + (on ? 'Visible' : 'Hidden') + '</span>' +
-                        '</div>' +
-                        (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') +
-                        labelHtml +
-                    '</div>' +
+                '<div class="thumb"><img src="' + esc(icon) + '" alt=""></div>' +
+                '<div class="main">' +
+                    '<div class="name" title="' + esc(c.name || 'App') + '">' + esc(c.name || 'App') + '</div>' +
+                    '<div class="badges">' + badgeHtml + '</div>' +
                 '</div>' +
                 '<div class="acts">' +
-                    '<button class="btn small" data-act="open" data-id="' + esc(c.id) + '">Open</button>' +
-                    '<button class="btn small gray" data-act="toggle" data-id="' + esc(c.id) + '">' + (on ? 'Hide' : 'Show') + '</button>' +
-                    '<button class="btn small gray" data-act="edit" data-id="' + esc(c.id) + '">Edit</button>' +
-                    '<button class="btn small danger" data-act="del" data-id="' + esc(c.id) + '">Delete</button>' +
+                    '<button class="icon-btn" data-act="view" data-id="' + esc(c.id) + '" title="View details" aria-label="View details">' + iconSvg('view') + '</button>' +
+                    '<button class="icon-btn" data-act="open" data-id="' + esc(c.id) + '" title="Open" aria-label="Open">' + iconSvg('open') + '</button>' +
+                    '<button class="icon-btn" data-act="edit" data-id="' + esc(c.id) + '" title="Edit" aria-label="Edit">' + iconSvg('edit') + '</button>' +
+                    '<button class="icon-btn danger" data-act="del" data-id="' + esc(c.id) + '" title="Delete" aria-label="Delete">' + iconSvg('del') + '</button>' +
                 '</div>' +
             '</div>';
         });
@@ -601,19 +629,55 @@
         var id = btn.getAttribute('data-id');
         if (act === 'open') {
             var c = state.list.clients.find(function (x) { return x.id === id; });
+            if (!c) return;
             var base = location.pathname.replace(/\/[^\/]*$/, '/');
             window.open(location.origin + base + CLIENT_DIR + '/' + c.path + '/');
-        } else if (act === 'toggle') toggleClient(id);
+        } else if (act === 'view') openView(id);
         else if (act === 'edit') openEdit(id);
         else if (act === 'del') deleteClient(id);
     });
 
-    function toggleClient(id) {
+    function openView(id) {
         var c = state.list.clients.find(function (x) { return x.id === id; });
         if (!c) return;
-        c.visible = (c.visible === false) ? true : false;
-        run(commitList('Toggle client: ' + c.name), refreshAll);
+        state.viewingId = id;
+        var labels = clientLabels(c);
+        var on = c.visible !== false;
+        var rows = [
+            ['System Name', c.name || '-'],
+            ['Path', c.path || '-'],
+            ['Client', c.clientName || '-'],
+            ['Phone', c.phone || '-'],
+            ['Description', c.description || '-'],
+            ['Status', on ? 'Visible' : 'Hidden'],
+            ['GAS Exec URL', c.url || '-']
+        ];
+        var html = '<div class="detail-grid">' + rows.map(function (r) {
+            var val = esc(r[1]);
+            if (r[0] === 'GAS Exec URL' && c.url) val = '<a href="' + esc(c.url) + '" target="_blank" rel="noopener" style="color:#9da8ff;">' + esc(c.url) + '</a>';
+            return '<div class="k">' + esc(r[0]) + '</div><div class="v">' + val + '</div>';
+        }).join('') + '<div class="k">Labels</div><div class="v">' + (labels.length ? '<div class="detail-labels">' + labels.map(function (lb) { return '<span class="tag label">' + esc(lb) + '</span>'; }).join('') + '</div>' : '-') + '</div></div>';
+        document.getElementById('viewTitle').textContent = c.name || 'Client Details';
+        document.getElementById('viewBody').innerHTML = html;
+        document.getElementById('viewModal').classList.remove('hidden');
     }
+    function closeViewModal() {
+        document.getElementById('viewModal').classList.add('hidden');
+        state.viewingId = null;
+    }
+    document.getElementById('closeViewModal').addEventListener('click', closeViewModal);
+    document.getElementById('viewModal').addEventListener('click', function (e) { if (e.target === this) closeViewModal(); });
+    document.getElementById('viewOpenBtn').addEventListener('click', function () {
+        var c = state.list.clients.find(function (x) { return x.id === state.viewingId; });
+        if (!c) return;
+        var base = location.pathname.replace(/\/[^\/]*$/, '/');
+        window.open(location.origin + base + CLIENT_DIR + '/' + c.path + '/');
+    });
+    document.getElementById('viewEditBtn').addEventListener('click', function () {
+        var id = state.viewingId;
+        closeViewModal();
+        if (id) openEdit(id);
+    });
 
     function deleteClient(id) {
         var c = state.list.clients.find(function (x) { return x.id === id; });
@@ -737,6 +801,7 @@
         document.getElementById('ePhone').value = c.phone || '';
         document.getElementById('eLabels').value = labelsText(c);
         document.getElementById('eUrl').value = c.url || '';
+        document.getElementById('eVisible').value = (c.visible === false) ? 'false' : 'true';
         document.getElementById('eIcon').value = '';
         state.editIcon = null;
         state.editIndex = null;
@@ -767,8 +832,9 @@
         var ph = document.getElementById('ePhone').value.trim();
         var labels = parseLabels(document.getElementById('eLabels').value);
         var url = document.getElementById('eUrl').value.trim() || c.url;
+        var visible = document.getElementById('eVisible').value !== 'false';
         var oldUrl = c.url;
-        c.name = name; c.description = desc; c.clientName = cname; c.phone = ph; c.labels = labels; c.url = url;
+        c.name = name; c.description = desc; c.clientName = cname; c.phone = ph; c.labels = labels; c.url = url; c.visible = visible;
 
         var extra = [];
         if (state.editIcon) {
@@ -798,6 +864,13 @@
     document.getElementById('eCancelBtn').addEventListener('click', function () {
         document.getElementById('editCard').classList.add('hidden');
         state.editingId = null; state.editIcon = null;
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (!document.getElementById('viewModal').classList.contains('hidden')) closeViewModal();
+        if (!document.getElementById('addModal').classList.contains('hidden')) closeAddModal();
+        if (!document.getElementById('editCard').classList.contains('hidden')) document.getElementById('editCard').classList.add('hidden');
     });
 
     // ===== AUTO-LOGIN =====
