@@ -801,7 +801,7 @@
             document.getElementById('bulkLabels').value = '';
             st.className = 'hint ok';
             st.textContent = 'Label ditambah pada ' + changed + ' client.';
-            refreshAll();
+            render();
         });
     });
 
@@ -869,7 +869,8 @@
         if (!confirm('Delete client "' + c.name + '" and all files in /' + CLIENT_DIR + '/' + c.path + '/ ?')) return;
         var deletes = [CLIENT_DIR + '/' + c.path + '/index.html', CLIENT_DIR + '/' + c.path + '/manifest.json', CLIENT_DIR + '/' + c.path + '/sw.js', CLIENT_DIR + '/' + c.path + '/icon-192.png', CLIENT_DIR + '/' + c.path + '/icon-512.png'];
         state.list.clients = state.list.clients.filter(function (x) { return x.id !== id; });
-        run(commitList('Delete client: ' + c.name, null, deletes), refreshAll);
+        delete state.selectedIds[id];
+        run(commitList('Delete client: ' + c.name, null, deletes), function () { render(); toast('Client "' + c.name + '" deleted'); });
     }
 
     // ===== ADD =====
@@ -969,7 +970,7 @@
             document.getElementById('addIconPreview').textContent = 'Preview';
             toast('Client "' + name + '" added');
             closeAddModal();
-            refreshAll();
+            render();
         });
     });
 
@@ -1043,7 +1044,6 @@
             document.getElementById('editCard').classList.add('hidden');
             toast('Client "' + name + '" updated');
             render();
-            refreshAll();
         });
     });
     document.getElementById('eCancelBtn').addEventListener('click', function () {
