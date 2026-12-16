@@ -34,7 +34,10 @@
       "phone": "",
       "icon": "./client/cgtechvibeapi/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbwiiCUwwG2qSzUk6w7riYoqd4IQGMK7Ejw6AmNWTjtpDm69OogNFyENY9fK4F5PxHyB/exec",
-      "visible": true
+      "visible": true,
+      "labels": [
+        "CGTechvibe Admin"
+      ]
     },
     {
       "id": "licenser",
