@@ -45,7 +45,10 @@
       "phone": "01125816662",
       "icon": "./client/licenser/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbyYS0eZPd9Cgm5SClaQcHvO8uyIsLwNUiG-jzlg3A8a9YAEmYdsWX41aCCfeJQ2RHOQVA/exec",
-      "visible": true
+      "visible": true,
+      "labels": [
+        "CGTechvibe Admin"
+      ]
     },
     {
       "id": "docgen",
