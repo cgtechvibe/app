@@ -636,7 +636,11 @@
                 return;
             }
             if (!shown.length) {
-                box.innerHTML = '<span class="hint">Tiada label sedia ada sepadan. Boleh terus guna label baru.</span>';
+                box.innerHTML = '<span class="hint">Tiada label sedia ada sepadan. Boleh klik label sedia ada di bawah atau terus guna label baru.</span>' +
+                    labels.map(function (lb) {
+                        var active = current.indexOf(norm(lb)) !== -1;
+                        return '<button type="button" class="pick muted ' + (active ? 'active' : '') + '" data-pick="' + esc(cfg.input) + '" data-label="' + esc(lb) + '">' + esc(lb) + '</button>';
+                    }).join('');
                 return;
             }
             box.innerHTML = shown.map(function (lb) {
