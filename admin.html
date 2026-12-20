@@ -492,17 +492,21 @@
         }
         return once().catch(function (err) {
             if (!isFastForwardErr(err)) throw err;
-            // Ref moved while we were saving. Refresh local list so user doesn't overwrite newer data.
-            return getList().catch(function () { /* ignore refresh failure */ }).then(function () {
-                render();
-                throw new Error('Data GitHub sudah berubah (ada save lain). Data terbaru dah dimuat semula — sila buat perubahan sekali lagi, lepas tu Save.');
-            });
+            err.staleRef = true;
+            err.message = 'Data GitHub sudah berubah (ada save/update lain pada masa sama). Data sedang dimuat semula — semak, buat perubahan sekali lagi, kemudian Save.';
+            throw err;
         });
     }
     function commitList(message, extraFiles, deletes) {
         var files = extraFiles || [];
         files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
-        return commitAll(files, deletes, message);
+        return commitAll(files, deletes, message).catch(function (err) {
+            if (!err || !err.staleRef) throw err;
+            return getList().catch(function () { /* ignore refresh failure */ }).then(function () {
+                render();
+                throw err;
+            });
+        });
     }
 
     // ===== LOGIN =====
