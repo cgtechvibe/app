@@ -469,19 +469,33 @@
         });
     }
     function commitAll(files, deletes, message) {
-        return gh('GET', '/git/ref/heads/' + O.branch).then(function (baseRef) {
-            var baseSha = baseRef.object.sha;
-            var blobJobs = (files || []).map(function (f) {
-                return gh('POST', '/git/blobs', { content: f.content, encoding: f.binary ? 'base64' : 'utf-8' })
-                    .then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; });
+        function isFastForwardErr(err) {
+            var m = String((err && err.message) || err || '').toLowerCase();
+            return m.indexOf('fast forward') !== -1 || m.indexOf('not a fast-forward') !== -1;
+        }
+        function once() {
+            return gh('GET', '/git/ref/heads/' + O.branch).then(function (baseRef) {
+                var baseSha = baseRef.object.sha;
+                var blobJobs = (files || []).map(function (f) {
+                    return gh('POST', '/git/blobs', { content: f.content, encoding: f.binary ? 'base64' : 'utf-8' })
+                        .then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; });
+                });
+                return Promise.all(blobJobs).then(function (entries) {
+                    (deletes || []).forEach(function (p) { entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
+                    return gh('POST', '/git/trees', { base_tree: baseSha, tree: entries });
+                }).then(function (t) {
+                    return gh('POST', '/git/commits', { message: message, tree: t.sha, parents: [baseSha] });
+                }).then(function (c) {
+                    return gh('PATCH', '/git/refs/heads/' + O.branch, { sha: c.sha, force: false });
+                });
             });
-            return Promise.all(blobJobs).then(function (entries) {
-                (deletes || []).forEach(function (p) { entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
-                return gh('POST', '/git/trees', { base_tree: baseSha, tree: entries });
-            }).then(function (t) {
-                return gh('POST', '/git/commits', { message: message, tree: t.sha, parents: [baseSha] });
-            }).then(function (c) {
-                return gh('PATCH', '/git/refs/heads/' + O.branch, { sha: c.sha, force: false });
+        }
+        return once().catch(function (err) {
+            if (!isFastForwardErr(err)) throw err;
+            // Ref moved while we were saving. Refresh local list so user doesn't overwrite newer data.
+            return getList().catch(function () { /* ignore refresh failure */ }).then(function () {
+                render();
+                throw new Error('Data GitHub sudah berubah (ada save lain). Data terbaru dah dimuat semula — sila buat perubahan sekali lagi, lepas tu Save.');
             });
         });
     }
@@ -1144,14 +1158,25 @@
             toast('Saved', 'ok');
             render();
         }).catch(function (err) {
-            Object.keys(c).forEach(function(k){ delete c[k]; });
-            Object.keys(snapshot).forEach(function(k){ c[k] = snapshot[k]; });
-            state.editIcon = prevEditIcon;
+            var msg = (err && err.message) || String(err);
+            var stale = msg.indexOf('Data GitHub sudah berubah') !== -1;
             setBtnLoading(saveBtn, false);
             cancelBtn.disabled = false;
-            setStatus('status3', 'err', 'Gagal save: ' + (err.message || err));
-            toast('Save gagal: ' + (err.message || 'unknown error'), 'error');
-            render();
+            if (stale) {
+                // Data terbaru sudah dimuat semula oleh commitAll(); jangan rollback ke snapshot lama.
+                state.editIcon = null;
+                state.editingId = null;
+                document.getElementById('editCard').classList.add('hidden');
+                setStatus('status3', 'err', msg);
+                toast('Data berubah. Sila buat semula perubahan.', 'error');
+            } else {
+                Object.keys(c).forEach(function(k){ delete c[k]; });
+                Object.keys(snapshot).forEach(function(k){ c[k] = snapshot[k]; });
+                state.editIcon = prevEditIcon;
+                setStatus('status3', 'err', 'Gagal save: ' + msg);
+                toast('Save gagal: ' + (msg || 'unknown error'), 'error');
+                render();
+            }
         });
     });
     document.getElementById('eCancelBtn').addEventListener('click', function () {
