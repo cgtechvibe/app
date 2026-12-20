@@ -85,7 +85,7 @@
         .row-check { width: 16px; height: 16px; accent-color: #7c6cff; cursor: pointer; flex-shrink: 0; }
         .bulk-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin: 0 0 10px; padding: 8px 10px; background:#181822; border:1px solid #27273a; border-radius:10px; }
         .bulk-bar .count { font-size:12px; color:#bdbdd0; min-width:72px; }
-        .bulk-bar input[type="text"] { flex:1; min-width:140px; padding:8px 10px; border-radius:8px; border:1px solid #33334a; background:#16161f; color:#fff; font-size:13px; }
+        .bulk-bar input[type="text"], .bulk-bar select { flex:1; min-width:140px; padding:8px 10px; border-radius:8px; border:1px solid #33334a; background:#16161f; color:#fff; font-size:13px; }
         .bulk-bar .btn.small { width:auto; padding:8px 10px; }
         .bulk-bar .left { display:flex; align-items:center; gap:8px; }
         .label-picks { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
@@ -241,6 +241,15 @@
                 <div class="pick-label" style="margin:-2px 0 6px;">Label sedia ada (klik untuk tambah ke bulk):</div>
                 <div class="label-picks" id="bulkLabelPicks" style="margin-bottom:10px;"></div>
                 <div id="bulkStatus" class="hint" style="margin:-2px 0 10px; min-height:16px;"></div>
+
+                <div class="bulk-bar" style="margin-top:-2px;">
+                    <div class="left"><span class="count">Label global</span></div>
+                    <select id="manageLabelSelect" style="flex:1; min-width:140px;"><option value="">Pilih label...</option></select>
+                    <input type="text" id="manageLabelNew" placeholder="Nama baru (untuk rename)">
+                    <button class="btn small gray" id="renameLabelBtn" style="width:auto;">Rename</button>
+                    <button class="btn small danger" id="deleteLabelBtn" style="width:auto;">Delete Label</button>
+                </div>
+                <div id="labelManageStatus" class="hint" style="margin:-2px 0 10px; min-height:16px;"></div>
                 <div id="clientList"></div>
             </div>
 
@@ -643,8 +652,10 @@
     function syncFilterOptions(clients) {
         var clientSel = document.getElementById('filterClient');
         var labelSel = document.getElementById('filterLabel');
+        var manageSel = document.getElementById('manageLabelSelect');
         var prevClient = clientSel.value;
         var prevLabel = labelSel.value;
+        var prevManage = manageSel ? manageSel.value : '';
 
         var clientMap = {};
         var labelMap = {};
@@ -662,6 +673,12 @@
         labelSel.innerHTML = '<option value="">Semua Jenis</option>' + labelOpts.map(function (v) {
             return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
         }).join('');
+        if (manageSel) {
+            manageSel.innerHTML = '<option value="">Pilih label...</option>' + labelOpts.map(function (v) {
+                return '<option value="' + esc(v) + '">' + esc(v) + '</option>';
+            }).join('');
+            if (prevManage && labelMap[prevManage.toLowerCase()]) manageSel.value = labelMap[prevManage.toLowerCase()];
+        }
 
         if (prevClient && clientMap[prevClient.toLowerCase()]) clientSel.value = clientMap[prevClient.toLowerCase()];
         if (prevLabel && labelMap[prevLabel.toLowerCase()]) labelSel.value = labelMap[prevLabel.toLowerCase()];
@@ -927,6 +944,83 @@
             setStatus('bulkStatus', 'err', 'Gagal assign: ' + (err.message || err));
             toast('Assign gagal: ' + (err.message || 'unknown error'), 'error');
             render();
+        });
+    });
+
+    function labelUsageCount(label) {
+        var target = norm(label);
+        return ((state.list && state.list.clients) || []).filter(function (c) {
+            return clientLabels(c).some(function (x) { return norm(x) === target; });
+        }).length;
+    }
+
+    document.getElementById('renameLabelBtn').addEventListener('click', function () {
+        var oldLabel = String(document.getElementById('manageLabelSelect').value || '').trim();
+        var newLabel = String(document.getElementById('manageLabelNew').value || '').trim();
+        var st = document.getElementById('labelManageStatus');
+        st.className = 'hint'; st.textContent = '';
+        if (!oldLabel) { st.className = 'hint err'; st.textContent = 'Pilih label untuk rename.'; return; }
+        if (!newLabel) { st.className = 'hint err'; st.textContent = 'Masukkan nama label baru.'; return; }
+        if (norm(oldLabel) === norm(newLabel)) { st.className = 'hint err'; st.textContent = 'Nama label baru sama.'; return; }
+        var used = labelUsageCount(oldLabel);
+        if (!confirm('Rename label "' + oldLabel + '" kepada "' + newLabel + '" pada ' + used + ' client?')) return;
+        var btn = this;
+        setBtnLoading(btn, true, 'Renaming...');
+        setStatus('labelManageStatus', '', 'Menyimpan rename label ke GitHub...', true);
+        commitList('Rename label: ' + oldLabel + ' -> ' + newLabel, null, null, function (fresh) {
+            var freshList = fresh || state.list;
+            var changed = 0;
+            (freshList.clients || []).forEach(function (c) {
+                var before = labelsText(c);
+                var next = parseLabels(clientLabels(c).map(function (x) { return norm(x) === norm(oldLabel) ? newLabel : x; }).join(','));
+                c.labels = next;
+                if (labelsText(c) !== before) changed++;
+            });
+            state.list = freshList;
+            return { message: 'Rename label: ' + oldLabel + ' -> ' + newLabel + ' (' + changed + ' clients)' };
+        }).then(function () {
+            setBtnLoading(btn, false);
+            document.getElementById('manageLabelNew').value = '';
+            setStatus('labelManageStatus', 'ok', 'Label ditukar nama.');
+            toast('Label renamed', 'ok');
+            render();
+        }).catch(function (err) {
+            setBtnLoading(btn, false);
+            setStatus('labelManageStatus', 'err', 'Gagal rename: ' + ((err && err.message) || err));
+            toast('Rename label gagal: ' + ((err && err.message) || 'unknown error'), 'error');
+        });
+    });
+
+    document.getElementById('deleteLabelBtn').addEventListener('click', function () {
+        var oldLabel = String(document.getElementById('manageLabelSelect').value || '').trim();
+        var st = document.getElementById('labelManageStatus');
+        st.className = 'hint'; st.textContent = '';
+        if (!oldLabel) { st.className = 'hint err'; st.textContent = 'Pilih label untuk delete.'; return; }
+        var used = labelUsageCount(oldLabel);
+        if (!confirm('Delete label "' + oldLabel + '" dari ' + used + ' client?')) return;
+        var btn = this;
+        setBtnLoading(btn, true, 'Deleting...');
+        setStatus('labelManageStatus', '', 'Membuang label dari GitHub...', true);
+        commitList('Delete label: ' + oldLabel, null, null, function (fresh) {
+            var freshList = fresh || state.list;
+            var changed = 0;
+            (freshList.clients || []).forEach(function (c) {
+                var before = labelsText(c);
+                c.labels = parseLabels(clientLabels(c).filter(function (x) { return norm(x) !== norm(oldLabel); }).join(','));
+                if (labelsText(c) !== before) changed++;
+            });
+            state.list = freshList;
+            return { message: 'Delete label: ' + oldLabel + ' (' + changed + ' clients)' };
+        }).then(function () {
+            setBtnLoading(btn, false);
+            document.getElementById('manageLabelSelect').value = '';
+            setStatus('labelManageStatus', 'ok', 'Label dibuang.');
+            toast('Label deleted', 'ok');
+            render();
+        }).catch(function (err) {
+            setBtnLoading(btn, false);
+            setStatus('labelManageStatus', 'err', 'Gagal delete: ' + ((err && err.message) || err));
+            toast('Delete label gagal: ' + ((err && err.message) || 'unknown error'), 'error');
         });
     });
 
