@@ -468,11 +468,11 @@
             return state.list;
         });
     }
+    function isFastForwardErr(err) {
+        var m = String((err && err.message) || err || '').toLowerCase();
+        return m.indexOf('fast forward') !== -1 || m.indexOf('not a fast-forward') !== -1 || m.indexOf('update is not a fast forward') !== -1;
+    }
     function commitAll(files, deletes, message) {
-        function isFastForwardErr(err) {
-            var m = String((err && err.message) || err || '').toLowerCase();
-            return m.indexOf('fast forward') !== -1 || m.indexOf('not a fast-forward') !== -1;
-        }
         function once() {
             return gh('GET', '/git/ref/heads/' + O.branch).then(function (baseRef) {
                 var baseSha = baseRef.object.sha;
@@ -492,20 +492,47 @@
         }
         return once().catch(function (err) {
             if (!isFastForwardErr(err)) throw err;
+            // Ref moved (save lain sempat masuk). Retry sekali dengan head terbaru.
+            return once();
+        }).catch(function (err) {
+            if (!isFastForwardErr(err)) throw err;
             err.staleRef = true;
-            err.message = 'Data GitHub sudah berubah (ada save/update lain pada masa sama). Data sedang dimuat semula — semak, buat perubahan sekali lagi, kemudian Save.';
+            err.message = 'Data GitHub berubah semasa save. Cuba tekan Save sekali lagi.';
             throw err;
         });
     }
-    function commitList(message, extraFiles, deletes) {
-        var files = extraFiles || [];
-        files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
-        return commitAll(files, deletes, message).catch(function (err) {
-            if (!err || !err.staleRef) throw err;
-            return getList().catch(function () { /* ignore refresh failure */ }).then(function () {
-                render();
-                throw err;
+    function commitList(message, extraFiles, deletes, reapply) {
+        function buildFiles() {
+            var files = (extraFiles || []).slice();
+            files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
+            return files;
+        }
+        return commitAll(buildFiles(), deletes, message).catch(function (err) {
+            if (!err || !err.staleRef || typeof reapply !== 'function') throw err;
+            // Konflik sebenar: ref bergerak. Muat data terbaru, apply semula perubahan yang sama, retry.
+            return getList().then(function (fresh) {
+                var out = reapply(fresh) || {};
+                var nextExtra = out.extraFiles || extraFiles || [];
+                var nextDeletes = out.deletes || deletes;
+                var nextMsg = out.message || message;
+                var files = (nextExtra || []).slice();
+                files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
+                return commitAll(files, nextDeletes, nextMsg);
+            }).catch(function (e2) {
+                if (e2 && isFastForwardErr(e2)) {
+                    e2.staleRef = true;
+                    e2.message = 'Data GitHub masih bergerak. Sila tunggu sebentar, kemudian tekan Save sekali lagi.';
+                }
+                if (e2 && e2.staleRef) {
+                    return getList().catch(function () {}).then(function () { render(); throw e2; });
+                }
+                throw e2;
             });
+        }).catch(function (err) {
+            if (err && err.staleRef) {
+                return getList().catch(function () {}).then(function () { render(); throw err; });
+            }
+            throw err;
         });
     }
 
@@ -871,7 +898,18 @@
         var btn = document.getElementById('bulkAssignBtn');
         setBtnLoading(btn, true, 'Assigning...');
         setStatus('bulkStatus', '', 'Menyimpan label ke GitHub...', true);
-        commitList('Bulk assign labels (' + changed + ' clients)').then(function () {
+        commitList('Bulk assign labels (' + changed + ' clients)', null, null, function (fresh) {
+            var freshList = fresh || state.list;
+            var changed2 = 0;
+            (freshList.clients || []).forEach(function (c) {
+                if (ids.indexOf(c.id) === -1) return;
+                var before = labelsText(c);
+                c.labels = parseLabels(clientLabels(c).concat(labels).join(','));
+                if (labelsText(c) !== before) changed2++;
+            });
+            state.list = freshList;
+            return { message: 'Bulk assign labels (' + changed2 + ' clients)' };
+        }).then(function () {
             setBtnLoading(btn, false);
             state.selectedIds = {};
             document.getElementById('bulkLabels').value = '';
@@ -955,7 +993,13 @@
         delete state.selectedIds[id];
         render();
         busy(true, 'Deleting client...');
-        commitList('Delete client: ' + c.name, null, deletes).then(function () {
+        commitList('Delete client: ' + c.name, null, deletes, function (fresh) {
+            var freshList = fresh || state.list;
+            freshList.clients = (freshList.clients || []).filter(function (x) { return x.id !== id; });
+            state.list = freshList;
+            delete state.selectedIds[id];
+            return { extraFiles: null, deletes: deletes, message: 'Delete client: ' + c.name };
+        }).then(function () {
             busy(false);
             render();
             toast('Client "' + c.name + '" deleted', 'ok');
@@ -1057,7 +1101,16 @@
         var addBtn = document.getElementById('addBtn');
         setBtnLoading(addBtn, true, 'Adding...');
         setStatus('status2', '', 'Menyimpan client baru ke GitHub...', true);
-        commitAll(files, null, 'Add client: ' + name).then(function () {
+        commitList('Add client: ' + name, files.filter(function(f){ return f.path !== 'list.json'; }), null, function (fresh) {
+            // Re-apply add atas list.json terbaru.
+            var freshList = fresh || state.list;
+            var exists = (freshList.clients || []).some(function (c) { return c.id === path || c.path === path; });
+            if (exists) throw new Error('Path/ID sudah wujud dalam data terbaru. Sila pilih path lain.');
+            freshList.clients = freshList.clients || [];
+            freshList.clients.push(newClient);
+            state.list = freshList;
+            return { extraFiles: files.filter(function(f){ return f.path !== 'list.json'; }), deletes: null, message: 'Add client: ' + name };
+        }).then(function () {
             setBtnLoading(addBtn, false);
             setStatus('status2', 'ok', 'Client "' + name + '" added.');
             document.getElementById('fName').value = ''; document.getElementById('fDesc').value = '';
@@ -1153,7 +1206,23 @@
         setBtnLoading(saveBtn, true, 'Saving...');
         cancelBtn.disabled = true;
         setStatus('status3', '', 'Menyimpan perubahan ke GitHub...', true);
-        commitList('Update client: ' + name, extra).then(function () {
+        commitList('Update client: ' + name, extra, function (fresh) {
+            // Re-apply edit ini atas list.json terbaru supaya save cepat tak overwrite rekod lain.
+            var freshList = fresh || state.list;
+            var target = (freshList.clients || []).find(function (x) { return x.id === c.id || x.path === c.path; });
+            if (!target) throw new Error('Client ini tiada dalam data terbaru. Sila refresh dan semak.');
+            target.name = name;
+            target.description = desc;
+            target.clientName = cname;
+            target.phone = ph;
+            target.labels = labels;
+            target.url = url;
+            target.visible = visible;
+            if (state.editIcon) target.iconVersion = c.iconVersion;
+            state.list = freshList;
+            state.editingId = target.id;
+            return { extraFiles: extra, deletes: null, message: 'Update client: ' + name };
+        }).then(function () {
             state.editIcon = null;
             setBtnLoading(saveBtn, false);
             cancelBtn.disabled = false;
