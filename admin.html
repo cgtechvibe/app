@@ -296,7 +296,22 @@
             </div>
         </div>
 
-        <div class="msg hidden" id="workingMsg" style="text-align:center; color:#aaa; margin:14px 0; font-size:13.5px;">Updating GitHubâ€¦ don't close the tab</div>
+        <div class="msg hidden" id="workingMsg" style="text-align:center; color:#aaa; margin:14px 0; font-size:13.5px;">Updating GitHub... don't close the tab</div>
+    </div>
+
+    <!-- View Client modal -->
+    <div class="modal-overlay hidden" id="viewModal">
+        <div class="modal">
+            <div class="modal-head">
+                <h2 id="viewTitle">Client Details</h2>
+                <button class="modal-close" id="closeViewModal" aria-label="Close">&times;</button>
+            </div>
+            <div id="viewBody"></div>
+            <div class="detail-actions">
+                <button class="btn" id="viewOpenBtn">Open App</button>
+                <button class="btn gray" id="viewEditBtn">Edit</button>
+            </div>
+        </div>
     </div>
 
     <!-- Add New Client modal -->
@@ -304,7 +319,7 @@
         <div class="modal">
             <div class="modal-head">
                 <h2>Add New Client</h2>
-                <button class="modal-close" id="closeAddModal" aria-label="Close">Ã—</button>
+                <button class="modal-close" id="closeAddModal" aria-label="Close">×</button>
             </div>
             <div class="field">
                 <label>System Name</label>
@@ -339,7 +354,7 @@
                 <input type="url" id="fUrl" placeholder="https://script.google.com/macros/s/.../exec">
             </div>
             <div class="field">
-                <label>Icon (1 image â€” auto resize to 192 &amp; 512)</label>
+                <label>Icon (1 image — auto resize to 192 &amp; 512)</label>
                 <div class="upload">
                     <div class="box" id="addIconPreview">Preview</div>
                     <input type="file" id="fIcon" accept="image/*">
@@ -362,7 +377,7 @@
     try { token = localStorage.getItem(LS_TOKEN_KEY) || ''; } catch (e) {}
 
     document.getElementById('title').textContent = CFG.TITLE || 'Admin Panel';
-    if (token) document.getElementById('tokenInput').setAttribute('placeholder', 'Token saved â€” leave blank');
+    if (token) document.getElementById('tokenInput').setAttribute('placeholder', 'Token saved — leave blank');
 
     var state = { list: null, editingId: null, addIcon: null, editIcon: null, viewingId: null, selectedIds: {} };
     var CLIENT_DIR = 'client';
@@ -445,7 +460,7 @@
         });
     }
     function getList() {
-        // Read list.json without auth â€” always succeeds for a public repo,
+        // Read list.json without auth — always succeeds for a public repo,
         // even if the stored token is old or revoked. Cache-buster defeats
         // GitHub CDN serving stale content right after a commit.
         return gh('GET', '/contents/list.json?ref=' + O.branch + '&_=' + Date.now(), null, { public: true }).then(function (d) {
@@ -502,7 +517,7 @@
         if (!t) { status.className = 'err'; status.textContent = 'GitHub token required.'; return; }
 
         // Verify token first (GET /repos = public read, no write) before entering
-        status.className = ''; status.textContent = 'Verifying tokenâ€¦';
+        status.className = ''; status.textContent = 'Verifying token...';
         verifyToken(t).then(function (ok) {
             if (ok !== true) {
                 status.className = 'err';
@@ -765,7 +780,7 @@
         });
     }
 
-    // Live filter as the user types (debounced â€” stays smooth over long lists,
+    // Live filter as the user types (debounced — stays smooth over long lists,
     // still searches the full client list, no pagination)
     var searchTimer = null;
     document.getElementById('searchClient').addEventListener('input', function () {
@@ -1156,12 +1171,12 @@
     // on this device, so re-enter the panel straight away if it still works.
     if (token) {
         var st = document.getElementById('status');
-        st.textContent = 'Re-verifying saved tokenâ€¦';
+        st.textContent = 'Re-verifying saved token…';
         verifyToken(token).then(function (ok) {
             if (ok === true) { enterAdmin(); }
             else {
                 st.className = 'err';
-                st.textContent = 'Saved token invalid or expired â€” enter a new token.';
+                st.textContent = 'Saved token invalid or expired — enter a new token.';
             }
         }).catch(function (err) {
             st.className = 'err';
