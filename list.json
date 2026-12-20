@@ -72,11 +72,12 @@
       "path": "dapen",
       "name": "DaPen (E-Census)",
       "description": "Apps Untuk Bancian Penduduk (pendataan Penduduk)",
-      "clientName": "CGtechVibes",
+      "clientName": "cgtechvibe",
       "phone": "01125816662",
       "icon": "./client/dapen/icon-192.png",
       "url": "https://script.google.com/macros/s/AKfycbzZPwwTMJkhO6Z3UofDy09nGxaJJhOdYBrwRPagX_FWX_tgSwY8RJvAiRPksIs_AckYxg/exec",
-      "visible": true
+      "visible": true,
+      "labels": []
     },
     {
       "id": "4d",
