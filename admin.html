@@ -473,6 +473,7 @@
         return m.indexOf('fast forward') !== -1 || m.indexOf('not a fast-forward') !== -1 || m.indexOf('update is not a fast forward') !== -1;
     }
     function commitAll(files, deletes, message) {
+        var delList = Array.isArray(deletes) ? deletes : [];
         function once() {
             return gh('GET', '/git/ref/heads/' + O.branch).then(function (baseRef) {
                 var baseSha = baseRef.object.sha;
@@ -481,7 +482,7 @@
                         .then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; });
                 });
                 return Promise.all(blobJobs).then(function (entries) {
-                    (deletes || []).forEach(function (p) { entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
+                    delList.forEach(function (p) { entries.push({ path: p, mode: '100644', type: 'blob', sha: null }); });
                     return gh('POST', '/git/trees', { base_tree: baseSha, tree: entries });
                 }).then(function (t) {
                     return gh('POST', '/git/commits', { message: message, tree: t.sha, parents: [baseSha] });
@@ -502,6 +503,10 @@
         });
     }
     function commitList(message, extraFiles, deletes, reapply) {
+        if (typeof deletes === 'function' && typeof reapply === 'undefined') {
+            reapply = deletes;
+            deletes = null;
+        }
         function buildFiles() {
             var files = (extraFiles || []).slice();
             files.push({ path: 'list.json', content: JSON.stringify(state.list, null, 2), binary: false });
