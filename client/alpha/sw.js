@@ -8,7 +8,7 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
     if (e.request.method !== 'GET' || !e.request.url.startsWith(self.location.origin)) return;
     var url = new URL(e.request.url);
-    var isIcon = /icon-192.png$|icon-512.png$/.test(url.pathname);
+    var isIcon = /icon-192\.png$|icon-512\.png$/.test(url.pathname);
     if (isIcon) {
         e.respondWith(fetch(e.request, { cache: 'reload' }).then((r) => { var c = r.clone(); caches.open(CACHE_NAME).then((ca) => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
         return;
